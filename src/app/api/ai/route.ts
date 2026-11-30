@@ -37,7 +37,7 @@ async function callGemini(prompt: string, mode: string, key: string) {
 }
 
 async function callGroq(prompt: string, mode: string, key: string) {
-  const model=process.env.GROQ_MODEL||"llama-3.3-70b-versatile";
+  const model=process.env.GROQ_MODEL||"openai/gpt-oss-120b";
   const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),18000);
   try {
     const res=await fetch("https://api.groq.com/openai/v1/chat/completions",{
