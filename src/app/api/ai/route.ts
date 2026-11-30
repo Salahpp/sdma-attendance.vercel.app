@@ -54,7 +54,18 @@ async function callGroq(prompt: string, mode: string, key: string) {
   } finally {clearTimeout(timer);}
 }
 
-export async function POST(request: Request) {
+
+async function callCohere(prompt: string, mode: string, key: string) {
+  const model=process.env.COHERE_MODEL||"command-a-03-2025";
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);
+  try {
+    const res=await fetch("https://api.cohere.com/v2/chat",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${key}`},body:JSON.stringify({model,messages:[{role:"system",content:instructions[mode]},{role:"user",content:prompt}],temperature:0.4,max_tokens:1200}),signal:controller.signal,cache:"no-store"});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok){const detail=data?.message||data?.error?.message||"";throw new Error(res.status===429?"Cohere rate limit":res.status===401||res.status===403?"Cohere API key/authentication error":`Cohere HTTP ${res.status}${detail?": "+String(detail).slice(0,120):""}`);}
+    const text=data?.message?.content?.map((p:any)=>p.text||"").join("").trim();if(!text)throw new Error("Cohere returned an empty response");return {text,provider:"Cohere",model};
+  }finally{clearTimeout(timer);}
+}
+\nexport async function POST(request: Request) {
   const supabase=await createClient();
   const {data:{user},error:authError}=await supabase.auth.getUser();
   if(authError||!user)return NextResponse.json({error:"Authentication required."},{status:401});
@@ -64,20 +75,20 @@ export async function POST(request: Request) {
   let body:{mode?:string;prompt?:string;provider?:string};
   try{body=await request.json();}catch{return NextResponse.json({error:"Invalid request body."},{status:400});}
   const mode=String(body.mode||"general"),prompt=typeof body.prompt==="string"?body.prompt.trim():"",provider=String(body.provider||"auto");
-  if(!["auto","gemini","groq"].includes(provider))return NextResponse.json({error:"Unsupported AI provider."},{status:400});
+  if(!["auto","gemini","groq","cohere"].includes(provider))return NextResponse.json({error:"Unsupported AI provider."},{status:400});
   if(!ALLOWED_MODES.has(mode))return NextResponse.json({error:"Unsupported AI mode."},{status:400});
   if(!prompt||prompt.length>MAX_INPUT)return NextResponse.json({error:"Enter a prompt up to 6,000 characters."},{status:400});
 
-  const geminiKey=process.env.GEMINI_API_KEY,groqKey=process.env.GROQ_API_KEY;
-  if(!geminiKey&&!groqKey)return NextResponse.json({error:"AI providers are not configured. Add GEMINI_API_KEY or GROQ_API_KEY in Vercel Environment Variables.",code:"AI_KEYS_MISSING"},{status:503});
+  const geminiKey=process.env.GEMINI_API_KEY,groqKey=process.env.GROQ_API_KEY,cohereKey=process.env.COHERE_AI_KEY;
+  if(!geminiKey&&!groqKey&&!cohereKey)return NextResponse.json({error:"AI providers are not configured. Add GEMINI_API_KEY, GROQ_API_KEY or COHERE_AI_KEY in Vercel Environment Variables.",code:"AI_KEYS_MISSING"},{status:503});
   const failures:string[]=[];
   const attemptGemini=async()=>{if(!geminiKey)throw new Error("Gemini API key is not configured");return await callGemini(prompt,mode,geminiKey);};
-  const attemptGroq=async()=>{if(!groqKey)throw new Error("Groq API key is not configured");return await callGroq(prompt,mode,groqKey);};
+  const attemptGroq=async()=>{if(!groqKey)throw new Error("Groq API key is not configured");return await callGroq(prompt,mode,groqKey);};\n  const attemptCohere=async()=>{if(!cohereKey)throw new Error("Cohere API key is not configured");return await callCohere(prompt,mode,cohereKey);};
   if(provider==="gemini"){try{return NextResponse.json(await attemptGemini());}catch(e){failures.push(String(e));}}
-  else if(provider==="groq"){try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));}}
+  else if(provider==="groq"){try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));}}\n  else if(provider==="cohere"){try{return NextResponse.json(await attemptCohere());}catch(e){failures.push(String(e));}}
   else {
     if(geminiKey)try{return NextResponse.json(await attemptGemini());}catch(e){failures.push(String(e));console.warn("[AI Engine] Gemini failed; attempting fallback",{mode,error:String(e).slice(0,180)});}
-    if(groqKey)try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));console.error("[AI Engine] Groq fallback failed",{mode,error:String(e).slice(0,180)});}
+    if(groqKey)try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));console.error("[AI Engine] Groq fallback failed",{mode,error:String(e).slice(0,180)});}\n    if(cohereKey)try{return NextResponse.json(await attemptCohere());}catch(e){failures.push(String(e));console.error("[AI Engine] Cohere fallback failed",{mode,error:String(e).slice(0,180)});}
   }
   return NextResponse.json({error:"AI provider request failed.",code:"AI_PROVIDERS_FAILED",diagnostics:failures.map(f=>f.replace(/^Error: /,"").slice(0,180))},{status:502});
 }
