@@ -33,7 +33,7 @@ async function callGemini(prompt: string, mode: string, key: string) {
       if(res.status<500 && res.status!==429 && res.status!==404) break;
     } catch {} finally {clearTimeout(timer);}
   }
-  throw new Error(last?.status===429?"Gemini rate limit":last?.status===404?"Gemini model not found":"Gemini unavailable");
+  throw new Error(last?.status===429?"Gemini rate limit":last?.status===404?"Gemini model not found":last?.status===400?"Gemini request/model configuration error":last?.status===401||last?.status===403?"Gemini API key/authentication error":last?.status?`Gemini HTTP ${last.status}`:"Gemini unavailable");
 }
 
 async function callGroq(prompt: string, mode: string, key: string) {
@@ -46,7 +46,7 @@ async function callGroq(prompt: string, mode: string, key: string) {
       signal:controller.signal,cache:"no-store"
     });
     const data=await res.json().catch(()=>({}));
-    if(!res.ok) throw new Error(res.status===429?"Groq rate limit":res.status>=500?"Groq unavailable":"Groq provider error");
+    if(!res.ok) { const detail=typeof data?.error==="string"?data.error:typeof data?.error?.message==="string"?data.error.message:""; throw new Error(res.status===429?"Groq rate limit":res.status>=500?`Groq HTTP ${res.status}`:res.status===401||res.status===403?"Groq API key/authentication error":res.status===400?`Groq model/request error${detail?": "+detail.slice(0,120):""}`:`Groq HTTP ${res.status}`); }
     const text=data?.choices?.[0]?.message?.content?.trim();
     if(!text) throw new Error("Empty provider response");
     return {text,provider:"Groq (Llama)",model};
@@ -71,5 +71,5 @@ export async function POST(request: Request) {
   const failures:string[]=[];
   if(geminiKey)try{return NextResponse.json(await callGemini(prompt,mode,geminiKey));}catch(e){failures.push(String(e));console.warn("[AI Engine] Gemini failed; attempting fallback",{mode,error:String(e).slice(0,180)});}
   if(groqKey)try{return NextResponse.json(await callGroq(prompt,mode,groqKey));}catch(e){failures.push(String(e));console.error("[AI Engine] Groq fallback failed",{mode,error:String(e).slice(0,180)});}
-  return NextResponse.json({error:"All configured AI providers failed. Please try again later.",code:"AI_PROVIDERS_FAILED"},{status:502});
+  return NextResponse.json({error:"All configured AI providers failed.",code:"AI_PROVIDERS_FAILED",diagnostics:failures.map(f=>f.replace(/^Error: /,"").slice(0,180))},{status:502});
 }
