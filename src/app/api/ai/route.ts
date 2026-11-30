@@ -87,8 +87,9 @@ async function callCohere(prompt: string, mode: string, key: string) {
   if(provider==="gemini"){try{return NextResponse.json(await attemptGemini());}catch(e){failures.push(String(e));}}
   else if(provider==="groq"){try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));}}\n  else if(provider==="cohere"){try{return NextResponse.json(await attemptCohere());}catch(e){failures.push(String(e));}}
   else {
-    if(geminiKey)try{return NextResponse.json(await attemptGemini());}catch(e){failures.push(String(e));console.warn("[AI Engine] Gemini failed; attempting fallback",{mode,error:String(e).slice(0,180)});}
-    if(groqKey)try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));console.error("[AI Engine] Groq fallback failed",{mode,error:String(e).slice(0,180)});}\n    if(cohereKey)try{return NextResponse.json(await attemptCohere());}catch(e){failures.push(String(e));console.error("[AI Engine] Cohere fallback failed",{mode,error:String(e).slice(0,180)});}
+    if(cohereKey)try{return NextResponse.json(await attemptCohere());}catch(e){failures.push(String(e));console.warn("[AI Engine] Cohere failed; attempting fallback",{mode,error:String(e).slice(0,180)});}
+    if(geminiKey)try{return NextResponse.json(await attemptGemini());}catch(e){failures.push(String(e));console.warn("[AI Engine] Gemini fallback failed",{mode,error:String(e).slice(0,180)});}
+    if(groqKey)try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));console.error("[AI Engine] Groq fallback failed",{mode,error:String(e).slice(0,180)});}\n    
   }
   return NextResponse.json({error:"AI provider request failed.",code:"AI_PROVIDERS_FAILED",diagnostics:failures.map(f=>f.replace(/^Error: /,"").slice(0,180))},{status:502});
 }
