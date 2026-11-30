@@ -29,6 +29,8 @@ export default function AiEnginePanel({ userId }: { userId: string }) {
   const [savedMessage, setSavedMessage] = useState("");
   useEffect(() => { void supabase.rpc("sdma_list_content_clients").then(({data,error}) => { if (!error) setClients(data || []); }); }, [supabase]);
   const [mode, setMode] = useState<(typeof modes)[number]["id"]>("content");
+  const [provider, setProvider] = useState<"auto"|"gemini"|"groq">("auto");
+  const [usedProvider, setUsedProvider] = useState("");
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
@@ -40,7 +42,7 @@ export default function AiEnginePanel({ userId }: { userId: string }) {
     try {
       const response = await fetch("/api/ai", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, prompt })
+        body: JSON.stringify({ mode, prompt, provider })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI request failed.");
@@ -66,9 +68,9 @@ export default function AiEnginePanel({ userId }: { userId: string }) {
         <div className="ai-mode-grid">{modes.map(({id,label,hint,icon:Icon})=><button type="button" key={id} onClick={()=>{setMode(id);setPrompt("");setResult("");setError("");}} className={mode===id?"ai-mode active":"ai-mode"}><span className="ai-mode-icon"><Icon size={19}/></span><span className="ai-mode-copy"><b>{label}</b><small>{hint}</small></span><ArrowUpRight size={15} className="ai-mode-arrow"/></button>)}</div>
         <div className="ai-divider"/>
         <div className="ai-section-heading ai-prompt-heading"><div><span className="ai-step">02 / YOUR BRIEF</span><h3>Give your copilot a direction</h3><p>Share the context. Get a useful first draft.</p></div><span className="ai-selected-label">{activeMode.label}</span></div>
-        <textarea className="ai-prompt" value={prompt} onChange={e=>setPrompt(e.target.value)} maxLength={6000} rows={7} placeholder="Tell us what you want to create, analyze or plan..."/>
+        <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",margin:"0 0 14px"}}><label htmlFor="ai-provider-select" style={{fontWeight:600}}>AI Provider</label><select id="ai-provider-select" value={provider} onChange={e=>setProvider(e.target.value as "auto"|"gemini"|"groq")} style={{padding:"10px 14px",border:"1px solid #d1d5db",borderRadius:10,background:"var(--background,white)",color:"inherit"}}><option value="auto">Auto (Gemini → Groq fallback)</option><option value="gemini">Google Gemini only</option><option value="groq">Groq · Llama only</option></select></div><textarea className="ai-prompt" value={prompt} onChange={e=>setPrompt(e.target.value)} maxLength={6000} rows={7} placeholder="Tell us what you want to create, analyze or plan..."/>
         <div className="ai-prompt-footer"><button type="button" className="ai-suggestion" onClick={()=>setPrompt(suggestions[mode])}><WandSparkles size={14}/> Try a sample prompt</button><span>{prompt.length.toLocaleString()}/6,000</span></div>
-        {error && <div className="ai-error">{error}</div>}
+        {error && <div className="ai-error">{error}</div>}{usedProvider && <div className="ai-saved-message">Generated using: {usedProvider}</div>}
         <button type="button" disabled={!prompt.trim()||busy} onClick={generate} className="ai-generate">{busy?<Loader2 size={17} className="ai-spin"/>:<Sparkles size={17}/>} {busy?"Thinking...":"Generate with AI"} <ArrowUpRight size={16}/></button>
       </section>
       <aside className="ai-side-column">
