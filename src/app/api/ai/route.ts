@@ -60,16 +60,23 @@ export async function POST(request: Request) {
   const {data:profile}=await supabase.from("profiles").select("role,is_active").eq("id",user.id).maybeSingle();
   if(!profile?.is_active)return NextResponse.json({error:"Active agency account required."},{status:403});
 
-  let body:{mode?:string;prompt?:string};
+  let body:{mode?:string;prompt?:string;provider?:string};
   try{body=await request.json();}catch{return NextResponse.json({error:"Invalid request body."},{status:400});}
-  const mode=String(body.mode||"general"),prompt=typeof body.prompt==="string"?body.prompt.trim():"";
+  const mode=String(body.mode||"general"),prompt=typeof body.prompt==="string"?body.prompt.trim():"",provider=String(body.provider||"auto");
+  if(!["auto","gemini","groq"].includes(provider))return NextResponse.json({error:"Unsupported AI provider."},{status:400});
   if(!ALLOWED_MODES.has(mode))return NextResponse.json({error:"Unsupported AI mode."},{status:400});
   if(!prompt||prompt.length>MAX_INPUT)return NextResponse.json({error:"Enter a prompt up to 6,000 characters."},{status:400});
 
   const geminiKey=process.env.GEMINI_API_KEY,groqKey=process.env.GROQ_API_KEY;
   if(!geminiKey&&!groqKey)return NextResponse.json({error:"AI providers are not configured. Add GEMINI_API_KEY or GROQ_API_KEY in Vercel Environment Variables.",code:"AI_KEYS_MISSING"},{status:503});
   const failures:string[]=[];
-  if(geminiKey)try{return NextResponse.json(await callGemini(prompt,mode,geminiKey));}catch(e){failures.push(String(e));console.warn("[AI Engine] Gemini failed; attempting fallback",{mode,error:String(e).slice(0,180)});}
-  if(groqKey)try{return NextResponse.json(await callGroq(prompt,mode,groqKey));}catch(e){failures.push(String(e));console.error("[AI Engine] Groq fallback failed",{mode,error:String(e).slice(0,180)});}
-  return NextResponse.json({error:"All configured AI providers failed.",code:"AI_PROVIDERS_FAILED",diagnostics:failures.map(f=>f.replace(/^Error: /,"").slice(0,180))},{status:502});
+  const attemptGemini=async()=>{if(!geminiKey)throw new Error("Gemini API key is not configured");return await callGemini(prompt,mode,geminiKey);};
+  const attemptGroq=async()=>{if(!groqKey)throw new Error("Groq API key is not configured");return await callGroq(prompt,mode,groqKey);};
+  if(provider==="gemini"){try{return NextResponse.json(await attemptGemini());}catch(e){failures.push(String(e));}}
+  else if(provider==="groq"){try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));}}
+  else {
+    if(geminiKey)try{return NextResponse.json(await attemptGemini());}catch(e){failures.push(String(e));console.warn("[AI Engine] Gemini failed; attempting fallback",{mode,error:String(e).slice(0,180)});}
+    if(groqKey)try{return NextResponse.json(await attemptGroq());}catch(e){failures.push(String(e));console.error("[AI Engine] Groq fallback failed",{mode,error:String(e).slice(0,180)});}
+  }
+  return NextResponse.json({error:"AI provider request failed.",code:"AI_PROVIDERS_FAILED",diagnostics:failures.map(f=>f.replace(/^Error: /,"").slice(0,180))},{status:502});
 }
