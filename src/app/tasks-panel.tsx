@@ -124,7 +124,8 @@ export default function TasksPanel({ role, userId }: { role: string; userId: str
     else {
       await supabase.from("task_activity").insert({ task_id: task.id, actor_id: userId, action: "status_changed", details: { from: task.status, to: status } });
       setSuccess(status === "completed" ? "Task completed — congratulations!" : "Task status updated.");
-      if (status === "completed" && task.status !== "completed") { setCelebration(true); window.setTimeout(() => setCelebration(false), 3200); }\n      await load();
+      if (status === "completed" && task.status !== "completed") { setCelebration(true); window.setTimeout(() => setCelebration(false), 3200); }
+      await load();
     }
   }
 
