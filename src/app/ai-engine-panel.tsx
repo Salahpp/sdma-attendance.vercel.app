@@ -40,14 +40,19 @@ export default function AiEnginePanel({ userId }: { userId: string }) {
     if (!prompt.trim() || busy) return;
     setBusy(true); setError(""); setResult(""); setSavedMessage("");
     try {
-      const response = await fetch("/api/ai", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, prompt, provider })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "AI request failed.");
-      setResult(data.text || "");
-    } catch (e) { setError(e instanceof Error ? e.message : "Unable to reach AI engine."); }
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      let response;
+      try {
+        response = await fetch("/api/ai", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, prompt, provider }), signal: controller.signal
+        });
+      } finally { clearTimeout(timeout); }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error([data.error || "AI request failed.", ...(Array.isArray(data.diagnostics) ? data.diagnostics : [])].join(" — "));
+      setResult(data.text || ""); setUsedProvider(data.provider || data.model || "Provider response");
+    } catch (e) { setError(e instanceof Error && e.name === "AbortError" ? "AI request timed out after 30 seconds. Please check provider configuration and try again." : e instanceof Error ? e.message : "Unable to reach AI engine."); }
     finally { setBusy(false); }
   }
 
