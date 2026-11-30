@@ -34,7 +34,9 @@ export default function AiEnginePanel({ userId }: { userId: string }) {
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);\n  const resultRef = useRef<HTMLElement | null>(null);\n  useEffect(() => { if (result) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [result]);
+  const [busy, setBusy] = useState(false);
+  const resultRef = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (result) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [result]);
 
   async function generate() {
     if (!prompt.trim() || busy) return;
