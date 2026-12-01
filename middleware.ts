@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
+  const loginPath = request.nextUrl.pathname.startsWith("/login");
+  const passwordPath = request.nextUrl.pathname.startsWith("/change-password");
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -18,62 +20,36 @@ export async function middleware(request: NextRequest) {
     }
   });
 
-  const isLogin = request.nextUrl.pathname.startsWith("/login");
-  const isPasswordSetup = request.nextUrl.pathname.startsWith("/change-password");
-  let user;
-
   try {
     const { data, error } = await supabase.auth.getUser();
     if (error) {
-      // Refresh-token errors are treated as an expired session, not a server/offline error.
-      const destination = request.nextUrl.clone();
-      destination.pathname = "/login";
-      destination.searchParams.set("session", "expired");
-      const redirect = NextResponse.redirect(destination);
+      // An auth refresh failure is a session issue. On login pages, don't redirect
+      // repeatedly; clear the stale cookies and let the login form render.
+      const redirect = loginPath ? response : NextResponse.redirect(new URL("/login?session=expired", request.url));
       request.cookies.getAll().filter((cookie) => cookie.name.startsWith("sb-")).forEach((cookie) => {
         redirect.cookies.set(cookie.name, "", { path: "/", maxAge: 0 });
       });
       return redirect;
     }
-    user = data.user;
+    const user = data.user;
+    if (!user && !loginPath) return NextResponse.redirect(new URL("/login", request.url));
+    if (user) {
+      let mustChangePassword = false;
+      try {
+        const { data: profile } = await supabase.from("profiles").select("must_change_password").eq("id", user.id).maybeSingle();
+        mustChangePassword = profile?.must_change_password === true;
+      } catch {}
+      if (mustChangePassword && !passwordPath) return NextResponse.redirect(new URL("/change-password", request.url));
+      if (!mustChangePassword && passwordPath) return NextResponse.redirect(new URL("/", request.url));
+      if (!mustChangePassword && loginPath) return NextResponse.redirect(new URL("/", request.url));
+    }
+    return response;
   } catch {
-    const destination = request.nextUrl.clone();
-    destination.pathname = "/login";
-    destination.searchParams.set("session", "expired");
-    return NextResponse.redirect(destination);
+    // If auth infrastructure is temporarily unavailable, do not send the user to
+    // a misleading offline page. Allow the login page to load, otherwise redirect.
+    if (loginPath) return response;
+    return NextResponse.redirect(new URL("/login?session=check", request.url));
   }
-
-  if (!user && !isLogin) {
-    const destination = request.nextUrl.clone();
-    destination.pathname = "/login";
-    return NextResponse.redirect(destination);
-  }
-
-  if (user) {
-    let mustChangePassword = false;
-    try {
-      const { data: profile } = await supabase.from("profiles").select("must_change_password").eq("id", user.id).maybeSingle();
-      mustChangePassword = profile?.must_change_password === true;
-    } catch {
-      // Let the page's own access checks handle a temporary profile lookup failure.
-    }
-    if (mustChangePassword && !isPasswordSetup) {
-      const destination = request.nextUrl.clone();
-      destination.pathname = "/change-password";
-      return NextResponse.redirect(destination);
-    }
-    if (!mustChangePassword && isPasswordSetup) {
-      const destination = request.nextUrl.clone();
-      destination.pathname = "/";
-      return NextResponse.redirect(destination);
-    }
-    if (!mustChangePassword && isLogin) {
-      const destination = request.nextUrl.clone();
-      destination.pathname = "/";
-      return NextResponse.redirect(destination);
-    }
-  }
-  return response;
 }
 
 export const config = {
