@@ -26,9 +26,9 @@ export function canManageAds(role: SdmaRole) {
 export function visibleModules(role: SdmaRole) {
   const common = ["Overview", "Tasks & Projects", "Attendance", "Daily Reports", "Leave Management", "Announcements", "AI Engine"];
   if (role === "staff" || role === "marketer" || role === "designer") return [...common, "Content Calendar"];
-  if (role === "team_lead") return [...common, "Clients & CRM", "Content Calendar", "Ads & Leads", "Team & Roles", "Reports & Documents"];
+  if (role === "team_lead") return [...common, "Clients & CRM", "Content Calendar", "Meta Ad Reports", "Lead CRM", "Team & Roles", "Reports & Documents"];
   if (role === "accounts") return [...common, "Clients & CRM", "Accounts", "Reports & Documents"];
-  if (role === "office_admin") return [...common, "Clients & CRM", "Content Calendar", "Ads & Leads", "Team & Roles", "Academy Management", "Reports & Documents"];
-  if (role === "ceo" || role === "operations_manager") return [...common, "Clients & CRM", "Content Calendar", "Ads & Leads", "Team & Roles", "Accounts", "Academy Management", "HR Reports", "Reports & Documents"];
-  return [...common, "Clients & CRM", "Content Calendar", "Ads & Leads", "Team & Roles", "Academy Management", "Reports & Documents"];
+  if (role === "office_admin") return [...common, "Clients & CRM", "Content Calendar", "Meta Ad Reports", "Lead CRM", "Team & Roles", "Academy Management", "Reports & Documents"];
+  if (role === "ceo" || role === "operations_manager") return [...common, "Clients & CRM", "Content Calendar", "Meta Ad Reports", "Lead CRM", "Team & Roles", "Accounts", "Academy Management", "HR Reports", "Reports & Documents"];
+  return [...common, "Clients & CRM", "Content Calendar", "Meta Ad Reports", "Lead CRM", "Team & Roles", "Academy Management", "Reports & Documents"];
 }
