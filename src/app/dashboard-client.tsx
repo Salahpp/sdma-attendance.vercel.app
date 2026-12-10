@@ -30,7 +30,7 @@ import {
 const nav = [
   ["Overview", LayoutDashboard], ["Tasks & Projects", ClipboardList],
   ["Clients & CRM", Users], ["Content Calendar", CalendarDays],
-  ["Ads & Leads", Megaphone], ["Attendance", Clock3],
+  ["Meta Ad Reports", Megaphone], ["Lead CRM", Users], ["Attendance", Clock3],
   ["Daily Reports", FileBarChart2], ["Leave Management", CalendarDays], ["Team & Roles", ShieldCheck],
   ["Accounts", CircleDollarSign], ["Finance & Payroll", Wallet], ["Academy Management", GraduationCap], ["HR Reports", Users], ["Reports & Documents", FileBarChart2], ["AI Engine", Sparkles], ["Announcements", MessageSquareText]
 ] as const;
@@ -43,7 +43,7 @@ const modules = [
   ["Tasks & Projects", "Assign, track and review work", ClipboardList, "red"],
   ["Clients & CRM", "Accounts, services and projects", Users, "blue"],
   ["Content Calendar", "Plan, approve and publish content", CalendarDays, "purple"],
-  ["Ads & Leads", "Campaign performance and lead flow", Megaphone, "orange"],
+  ["Meta Ad Reports", "Agency-wide and client-wise Meta insights", Megaphone, "orange"],\n  ["Lead CRM", "Lead assignment, follow-ups and conversions", Users, "blue"],
   ["Accounts", "Client payments, collections and financial reports", CircleDollarSign, "green"],
   ["Academy Management", "Students, admissions, batches and fee collection", GraduationCap, "blue"],
   ["HR Reports", "Staff activity, hours and performance", Users, "slate"],
@@ -138,7 +138,7 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
           : active === "Daily Reports" ? <DailyReportsPanel userId={userId} role={role} />
           : active === "Leave Management" ? <LeavePanel userId={userId} role={role} />
           : active === "Content Calendar" ? <ContentCalendarPanel role={role} userId={userId} />
-          : active === "Ads & Leads" ? <AdsLeadsPanel role={role} userId={userId} />
+          : active === "Meta Ad Reports" ? <AdsLeadsPanel key="meta-reports" section="meta" role={role} userId={userId} />\n          : active === "Lead CRM" ? <AdsLeadsPanel key="lead-crm" section="leads" role={role} userId={userId} />
           : active === "Accounts" ? <AccountsPanel role={role} />
           : active === "Finance & Payroll" ? <FinancePanel role={role} userId={userId} />
           : active === "Academy Management" ? <AcademyPanel role={role} userId={userId} />
