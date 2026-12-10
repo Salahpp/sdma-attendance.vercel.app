@@ -24,7 +24,8 @@ export default function HrReportsPanel({role,userId}:{role:string;userId:string}
    (db as any).from("attendance").select("id,user_id,attendance_date,check_in,check_out,status,break_minutes").gte("attendance_date",start).lt("attendance_date",end),
    (db as any).from("daily_reports").select("user_id,report_type,report_date").gte("report_date",start).lt("report_date",end),
    (db as any).from("tasks").select("assigned_to,status,due_date,created_at,completed_at").gte("created_at",start).lt("created_at",end),
-   (db as any).from("staff_performance_reviews").select("id,staff_id,review_month,rating,strengths,improvement_areas").eq("review_month",start)
+   (db as any).from("staff_performance_reviews").select("id,staff_id,review_month,rating,strengths,improvement_areas").eq("review_month",start),
+   (db as any).from("leave_requests").select("id,user_id,leave_type,start_date,end_date,status,reason").lte("start_date",new Date(Date.UTC(year,monthNumber,0)).toISOString().slice(0,10)).gte("end_date",start)
   ]);
   const failed=[p,a,d,t,r,l].find(x=>x.error);
   if(failed){setError(failed.error.message);setLoading(false);return;}
