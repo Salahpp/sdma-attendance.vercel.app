@@ -139,7 +139,8 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
           : active === "Daily Reports" ? <DailyReportsPanel userId={userId} role={role} />
           : active === "Leave Management" ? <LeavePanel userId={userId} role={role} />
           : active === "Content Calendar" ? <ContentCalendarPanel role={role} userId={userId} />
-          : active === "Meta Ad Reports" ? <AdsLeadsPanel key="meta-reports" section="meta" role={role} userId={userId} />\n          : active === "Lead CRM" ? <AdsLeadsPanel key="lead-crm" section="leads" role={role} userId={userId} />
+          : active === "Meta Ad Reports" ? <AdsLeadsPanel key="meta-reports" section="meta" role={role} userId={userId} />
+          : active === "Lead CRM" ? <AdsLeadsPanel key="lead-crm" section="leads" role={role} userId={userId} />
           : active === "Accounts" ? <AccountsPanel role={role} />
           : active === "Finance & Payroll" ? <FinancePanel role={role} userId={userId} />
           : active === "Academy Management" ? <AcademyPanel role={role} userId={userId} />
