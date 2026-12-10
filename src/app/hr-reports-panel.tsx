@@ -12,11 +12,11 @@ export default function HrReportsPanel({role,userId}:{role:string;userId:string}
  const db=useMemo(()=>createClient(),[]);
  const [staff,setStaff]=useState<Row[]>([]),[attendance,setAttendance]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[tasks,setTasks]=useState<Row[]>([]),[reviews,setReviews]=useState<Row[]>([]),[leaveRequests,setLeaveRequests]=useState<Row[]>([]);
  const [loading,setLoading]=useState(true),[month,setMonth]=useState(indiaMonth()),[error,setError]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("all");
- const manager=["ceo","operations_manager","office_admin"].includes(role);
+ const manager=["ceo","operations_manager"].includes(role);
  const [savingReview,setSavingReview]=useState(""),[reviewDraft,setReviewDraft]=useState<Record<string,{rating:string;strengths:string;improvement_areas:string}>>({}),[notice,setNotice]=useState("");\n const [selectedStaffId,setSelectedStaffId]=useState<string|null>(null);
  const start=month+"-01";const [year,monthNumber]=month.split("-").map(Number);const end=new Date(Date.UTC(year,monthNumber,1)).toISOString().slice(0,10);
  const load=useCallback(async()=>{
-  if(!manager){setError("HR reports are restricted to CEO, Operations Manager and Office Admin.");setLoading(false);return;}
+  if(!manager){setError("HR reports are restricted to CEO and Operations Manager.");setLoading(false);return;}
   setLoading(true);setError("");setNotice("");
   const [p,a,d,t,r,l]=await Promise.all([
    (db as any).from("profiles").select("id,full_name,role,is_active,hourly_rate,job_title,department").eq("is_active",true).order("full_name"),
