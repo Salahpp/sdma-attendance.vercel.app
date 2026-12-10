@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const ALLOWED_MODES = new Set(["content", "calendar", "task", "report", "campaign", "general"]);
+const ALLOWED_MODES = new Set(["content", "calendar", "task", "report", "campaign", "finance", "general"]);
 const MAX_INPUT = 6000;
 
 const instructions: Record<string, string> = {
@@ -12,7 +12,7 @@ const instructions: Record<string, string> = {
   calendar: "Act as a senior monthly social media planner. Create a practical 30-day content calendar. For each day include day/date placeholder, content pillar, format, hook, caption, creative direction and CTA. Balance awareness, education, trust, engagement and conversion. Do not invent client facts; clearly label assumptions.",
   task: "Act as an agency operations assistant. Convert the request into clear, realistic task suggestions with priority, owner role suggestion and due-date suggestion. Do not claim tasks have been created.",
   report: "Act as a performance marketing analyst. Summarize only supplied metrics, calculate only when inputs allow, identify missing data and provide actionable recommendations. Never invent metrics.",
-  campaign: "Act as a performance marketing strategist. Analyze only supplied campaign details, identify issues and suggest tests. Never invent performance data or claim changes were applied.",
+  campaign: "Act as a performance marketing strategist. Analyze only supplied campaign details, identify issues and suggest tests. Never invent performance data or claim changes were applied.",\n  finance: "Act as a cautious finance analyst for a small digital marketing agency. Analyze only the supplied financial figures and targets. Calculate gaps and margins only from supplied numbers. Suggest practical budgeting, collections and cost-control actions. Do not invent transactions, assume tax treatment, or claim accounting actions were taken. Clearly label estimates and recommendations.",
   general: "Act as a careful internal assistant for a digital marketing agency. Be concise, practical and transparent about uncertainty."
 };
 
