@@ -28,7 +28,8 @@ export default function AdsLeadsPanel({role,userId,section="leads"}:{role:string
   if(c.error)setError(c.error.message);else setActivities((c.data??[]) as LeadActivity[]); if(pr.error)setError(pr.error.message);else setPeople((pr.data??[]) as Person[]);
   if(cr.error)setError(cr.error.message);else{setClients((cr.data??[]) as Client[]);setSelectedMetaClient(current=>current||(cr.data?.[0]?.id??""))}if(mc.error)setError("Meta connection lookup failed: "+mc.error.message);else setMetaConnections(mc.data||[]);if(mi.error)setError("Meta insights lookup failed: "+mi.error.message);else setMetaInsights(mi.data||[]);setLoading(false);
  },[supabase]);
- useEffect(()=>{void load()},[load]);\n useEffect(()=>{setTab(section==="meta"?"meta":"leads")},[section]);
+ useEffect(()=>{void load()},[load]);
+ useEffect(()=>{setTab(section==="meta"?"meta":"leads")},[section]);
  useEffect(()=>{if(tab==="meta"&&selectedMetaClient){void loadMetaAccounts()}},[tab,selectedMetaClient]);
  const personName=(id:string|null)=>people.find(x=>x.id===id)?.full_name||"Unassigned"; const clientName=(id:string|null)=>clients.find(x=>x.id===id)?.name||"Unassigned client";
  const visibleLeads=filter==="all"?leads:leads.filter(x=>x.status===filter);
