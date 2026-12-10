@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent,useCallback,useEffect,useMemo,useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Plus,RefreshCw,Wallet,TrendingUp,TrendingDown,Target,Loader2,Sparkles,CalendarDays,Save,Trash2 } from "lucide-react";
+import { Plus,RefreshCw,Wallet,TrendingUp,TrendingDown,Target,Loader2,Sparkles,Save,Trash2 } from "lucide-react";
 
 type Tx={id:string;transaction_type:"income"|"expense";transaction_date:string;category:string;description:string|null;amount:number;payment_method:string;reference:string|null;created_at:string};
 type Goal={id:string;period_start:string;period_type:"weekly"|"monthly";revenue_target:number;expense_budget:number;profit_target:number;margin_target:number;notes:string|null};
