@@ -18,7 +18,7 @@ export default function AccountsPanel({role}:{role:string}){
  const [showForm,setShowForm]=useState(false),[type,setType]=useState<"income"|"expense">("income"),[date,setDate]=useState(todayIndia()),[category,setCategory]=useState("Client payment"),[description,setDescription]=useState(""),[amount,setAmount]=useState(""),[method,setMethod]=useState("Bank transfer"),[reference,setReference]=useState("");
  const [goalForm,setGoalForm]=useState(false),[revenueTarget,setRevenueTarget]=useState(""),[expenseBudget,setExpenseBudget]=useState(""),[profitTarget,setProfitTarget]=useState(""),[marginTarget,setMarginTarget]=useState("30");
  const [aiBusy,setAiBusy]=useState(false),[aiText,setAiText]=useState("");
- const range=useMemo(()=>{const start=period==="weekly"?startOfWeek(anchor):monthStart(anchor);const end=period==="weekly"?new Date(new Date(start+"T12:00:00+05:30").getTime()+6*86400000).toLocaleDateString("en-CA"):new Date(new Date(start+"T12:00:00+05:30").getTime()-86400000+new Date(new Date(start+"T12:00:00+05:30").getTime()).getDate()*86400000).toLocaleDateString("en-CA");return {start,end}},[period,anchor]);
+ const range=useMemo(()=>{const start=period==="weekly"?startOfWeek(anchor):monthStart(anchor);const end=period==="weekly"?new Date(new Date(start+"T12:00:00+05:30").getTime()+6*86400000).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}):new Date(Date.UTC(Number(start.slice(0,4)),Number(start.slice(5,7)),0)).toISOString().slice(0,10);return {start,end}},[period,anchor]);
  const load=useCallback(async()=>{
   setLoading(true);setError("");
   const [tx,ex,pay,g]=await Promise.all([
