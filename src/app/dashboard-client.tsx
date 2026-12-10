@@ -58,6 +58,19 @@ const modules = [
 
 export default function Dashboard({ fullName, role, userId }: { fullName: string; role: string; userId: string }) {
   const [active, setActive] = useState("Overview");
+  const [customPermissions, setCustomPermissions] = useState<Record<string, Record<string, boolean>> | null>(null);
+  useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+    (async () => {
+      const { data: profile } = await (supabase as any).from("profiles").select("custom_role_id").eq("id", userId).maybeSingle();
+      if (!profile?.custom_role_id) { if (!cancelled) setCustomPermissions(null); return; }
+      const { data: customRole } = await (supabase as any).from("custom_access_roles").select("permissions").eq("id", profile.custom_role_id).eq("is_active", true).maybeSingle();
+      if (!cancelled) setCustomPermissions((customRole?.permissions as Record<string, Record<string, boolean>>) || null);
+    })();
+    return () => { cancelled = true; };
+  }, [userId]);
+  const hasModuleAccess = (label: string) => visibleModules(role as SdmaRole).includes(label) && (customPermissions?.[label]?.view !== false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     const supabase = createClient();
@@ -114,7 +127,7 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
     };
   }, [userId]);
   const [notificationFocus, setNotificationFocus] = useState(false);
-  const visibleNav = nav.filter(([label]) => visibleModules(role as SdmaRole).includes(label));
+  const visibleNav = nav.filter(([label]) => hasModuleAccess(label));
   const roleLabel = role === "ceo" ? "CEO & Founder" : role === "operations_manager" ? "Operations Manager" : role === "team_lead" ? "Team Leader" : role.replaceAll("_", " ");
   const [open, setOpen] = useState(false);
 
@@ -153,11 +166,11 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
           : active === "Overview" ? <>
             <AgencyOverview role={role} userId={userId} onOpenAttendance={() => setActive("Attendance")} />
             <div className="section-head agency-modules-heading"><div><h2>All modules</h2><p>Your agency, in one workspace</p></div></div>
-            <section className="panel"><div className="module-grid">{modules.filter(([title])=>visibleModules(role as SdmaRole).includes(title)).map(([title,detail,Icon,tone]) => <button key={title} className="module" onClick={() => setActive(title)}><span className={"module-icon "+tone}><Icon size={20}/></span><b>{title}</b><small>{detail}</small></button>)}</div></section>
+            <section className="panel"><div className="module-grid">{modules.filter(([title])=>hasModuleAccess(title)).map(([title,detail,Icon,tone]) => <button key={title} className="module" onClick={() => setActive(title)}><span className={"module-icon "+tone}><Icon size={20}/></span><b>{title}</b><small>{detail}</small></button>)}</div></section>
             <footer><ShieldCheck size={15}/> Secure agency workspace <span>•</span> Role-based access enabled.</footer>
           </> : <section className="panel module-coming-soon"><div className="panel-head"><div><h3>{active}</h3><p>This workspace module is planned in the SDMA Office OS rollout.</p></div><ShieldCheck size={18}/></div><p>Access is role-controlled. The module will appear here after its database workflows and approval rules are completed.</p></section>}
       </div>
-      <nav className="mobile-tabbar" aria-label="Primary navigation">{mobilePrimary.filter(label => label === "Overview" || visibleModules(role as SdmaRole).includes(label)).map(label => { const Icon = nav.find(item => item[0] === label)?.[1] ?? LayoutDashboard; return <button key={label} type="button" className={active === label ? "mobile-tab active" : "mobile-tab"} onClick={() => {setActive(label);setNotificationFocus(false);}}><Icon size={19}/><span>{label === "Tasks & Projects" ? "Tasks" : label === "Content Calendar" ? "Content" : label === "Announcements" ? "Updates" : label}</span></button>; })}</nav>
+      <nav className="mobile-tabbar" aria-label="Primary navigation">{mobilePrimary.filter(label => label === "Overview" || hasModuleAccess(label)).map(label => { const Icon = nav.find(item => item[0] === label)?.[1] ?? LayoutDashboard; return <button key={label} type="button" className={active === label ? "mobile-tab active" : "mobile-tab"} onClick={() => {setActive(label);setNotificationFocus(false);}}><Icon size={19}/><span>{label === "Tasks & Projects" ? "Tasks" : label === "Content Calendar" ? "Content" : label === "Announcements" ? "Updates" : label}</span></button>; })}</nav>
     </section>
     <TeamChat userId={userId} fullName={fullName}/>
   </main>;
