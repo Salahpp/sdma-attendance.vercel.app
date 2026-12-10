@@ -1,145 +1,44 @@
 "use client";
-
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent,useCallback,useEffect,useMemo,useState } from "react";
 import type { Database } from "@/types/database.types";
 import { createClient } from "@/lib/supabase/client";
-import { RefreshCw, ShieldCheck, UserRound, Loader2, Save, Users, UserPlus, X, KeyRound, Copy } from "lucide-react";
+import { RefreshCw,ShieldCheck,UserRound,Loader2,Save,Users,UserPlus,X,KeyRound,Copy,ChevronDown,ChevronUp,Plus,Settings2 } from "lucide-react";
 
-type Member = { id: string; full_name: string; email: string | null; phone: string | null; job_title: string | null; department: string | null; role: string; is_active: boolean; hourly_rate: number };
-const roles = [
-  ["ceo","CEO"],["operations_manager","Operations Manager"],["team_lead","Team Leader"],
-  ["office_admin","Office Admin"],["marketer","Digital Marketer"],["designer","Graphic Designer"],
-  ["accounts","Accounts"],["staff","Staff"]
-] as const;
-
-export default function StaffPanel({ role, userId }: { role: string; userId: string }) {
-  const supabase = useMemo(() => createClient(), []);
-  const [members,setMembers] = useState<Member[]>([]);
-  const [loading,setLoading] = useState(true);
-  const [saving,setSaving] = useState<string | null>(null);
-  const [inviting,setInviting] = useState(false);
-  const [showInvite,setShowInvite] = useState(false);
-  const [error,setError] = useState("");
-  const [notice,setNotice] = useState("");
-  const [credential,setCredential] = useState<{userId:string;email:string;password:string}|null>(null);
-  const [resetting,setResetting] = useState<string|null>(null);
-  const [search,setSearch] = useState("");
-  const canManage = role === "ceo" || role === "operations_manager";
-  const assignableRoles = roles.filter(([value]) => value !== "ceo" && (role === "ceo" || value !== "operations_manager"));
-
-  const load = useCallback(async () => {
-    setLoading(true); setError("");
-    const {data,error} = await (supabase as any).from("profiles").select("id,full_name,email,phone,job_title,department,role,is_active,hourly_rate").order("full_name");
-    if (error) setError(error.message); else setMembers((data ?? []) as Member[]);
-    setLoading(false);
-  },[supabase]);
-
-  useEffect(() => { void load(); },[load]);
-
-  async function inviteStaff(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setInviting(true); setError(""); setNotice("");
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      full_name: String(form.get("new_full_name") || "").trim(),
-      email: String(form.get("new_email") || "").trim().toLowerCase(),
-      phone: String(form.get("new_phone") || "").trim(),
-      job_title: String(form.get("new_job_title") || "").trim(),
-      department: String(form.get("new_department") || "").trim(),
-      role: String(form.get("new_role") || "staff"),
-    };
-    const {data,error} = await supabase.functions.invoke("ceo-create-staff", { body: payload });
-    if (error || data?.error) {
-      setError(data?.error || error?.message || "Could not create staff account.");
-    } else {
-      setCredential({userId:data.user.id,email:payload.email,password:data.temporary_password});
-      setNotice(`Staff login created for ${payload.email}. Share the temporary password securely.`);
-      setShowInvite(false);
-      await load();
-    }
-    setInviting(false);
-  }
-
-  async function resetStaffPassword(member:Member) {
-    setResetting(member.id);setError("");setNotice("");setCredential(null);
-    const {data,error}=await supabase.functions.invoke("staff-password-management",{body:{action:"reset",user_id:member.id}});
-    if(error||data?.error) setError(data?.error||error?.message||"Could not reset staff password.");
-    else {
-      setCredential({userId:member.id,email:data.email,password:data.temporary_password});
-      setNotice("Temporary password generated. Share it privately with "+member.full_name+".");
-    }
-    setResetting(null);
-  }
-
-  async function copyCredential() {
-    if(!credential)return;
-    try { await navigator.clipboard.writeText(credential.password);setNotice("Temporary password copied. Share it privately."); }
-    catch { setError("Clipboard access unavailable. Select and copy the password manually."); }
-  }
-
-  async function saveMember(event: FormEvent<HTMLFormElement>, member: Member) {
-    event.preventDefault(); setSaving(member.id); setError(""); setNotice("");
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      full_name: String(form.get("full_name") || "").trim(),
-      phone: String(form.get("phone") || "").trim() || null,
-      job_title: String(form.get("job_title") || "").trim() || null,
-      department: String(form.get("department") || "").trim() || null,
-      role: String(form.get("role") || member.role) as Database["public"]["Enums"]["sdma_role"],
-      is_active: form.get("is_active") === "on",
-      hourly_rate: Math.max(0, Number(form.get("hourly_rate") || 0))
-    };
-    const {error} = await (supabase as any).from("profiles").update(payload).eq("id",member.id);
-    if (error) setError(error.message);
-    else { setNotice("Staff profile updated."); await load(); }
-    setSaving(null);
-  }
-
-  const filtered = members.filter(m => [m.full_name,m.email,m.job_title,m.department,m.role].some(v => (v || "").toLowerCase().includes(search.toLowerCase())));
-  const activeCount = members.filter(m => m.is_active).length;
-
-  return <section className="staff-workspace">
-    <div className="tasks-toolbar"><div><h2>Team & Roles</h2><p>Manage staff profiles, hourly pay rates, departments and access levels.</p></div><div className="staff-toolbar-actions"><button className="secondary-action" onClick={() => void load()}><RefreshCw size={15}/> Refresh</button>{canManage && <button className="primary-action" onClick={() => {setShowInvite(v=>!v);setError("");setNotice("");}}><UserPlus size={15}/> Add Staff</button>}</div></div>
-    {showInvite && canManage && <form className="staff-invite-panel" onSubmit={e=>void inviteStaff(e)}>
-      <div className="staff-invite-heading"><div><h3>Invite a new team member</h3><p>A secure temporary password will be generated. Staff must change it on first login.</p></div><button type="button" className="staff-close" onClick={()=>setShowInvite(false)} aria-label="Close"><X size={18}/></button></div>
-      <div className="staff-invite-grid">
-        <label>Full name *<input name="new_full_name" required placeholder="Staff full name"/></label>
-        <label>Work email *<input name="new_email" type="email" required placeholder="name@example.com"/></label>
-        <label>Phone number<input name="new_phone" type="tel" placeholder="+91"/></label>
-        <label>Job title<input name="new_job_title" placeholder="e.g. Digital Marketer"/></label>
-        <label>Department<input name="new_department" placeholder="e.g. Marketing"/></label>
-        <label>Access role *<select name="new_role" defaultValue="staff">{assignableRoles.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-      </div>
-      <div className="staff-invite-actions"><button className="primary-action" type="submit" disabled={inviting}>{inviting ? <Loader2 className="spin" size={15}/> : <UserPlus size={15}/>} {inviting ? "Creating login…" : "Create staff login"}</button><span>Temporary password is shown once after account creation.</span></div>
-    </form>}
-    <div className="staff-summary"><div><Users size={18}/><span>Total team</span><b>{members.length}</b></div><div><UserRound size={18}/><span>Active staff</span><b>{activeCount}</b></div><div><ShieldCheck size={18}/><span>Inactive</span><b>{members.length-activeCount}</b></div></div>
-    <input className="staff-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, role or department…"/>
-    {error && <p className="task-alert error">{error}</p>}{notice && <p className="task-alert success">{notice}</p>}
-    {credential&&<div className="staff-credential-panel">
-      <div><b>Temporary login password</b><p>{credential.email} · Share privately with this staff member. It will be required only for first login.</p></div>
-      <div className="staff-credential-value"><code>{credential.password}</code><button type="button" className="secondary-action" onClick={()=>void copyCredential()}><Copy size={14}/> Copy</button></div>
-      <small>After signing in, the staff member must create their own password before opening the dashboard.</small>
-      <button type="button" className="staff-close" onClick={()=>setCredential(null)} aria-label="Hide temporary password"><X size={16}/></button>
-    </div>}
-
-    {!canManage && <p className="task-alert">You have read-only access to the team directory.</p>}
-    {loading ? <div className="task-empty"><Loader2 className="spin" size={22}/> Loading team…</div> : filtered.length === 0 ? <div className="task-empty">No team members found.</div> :
-      <div className="staff-list">{filtered.map(member=><form key={member.id} className="staff-card" onSubmit={e=>void saveMember(e,member)}>
-        <div className="staff-card-head"><div className="staff-avatar">{(member.full_name || member.email || "S").slice(0,1).toUpperCase()}</div><div className="staff-identity"><b>{member.full_name || "Name not set"} {member.id===userId && <small>(You)</small>}</b><span>{member.email || "No email on profile"}</span></div><span className={member.is_active ? "staff-status active" : "staff-status"}>{member.is_active ? "Active" : "Inactive"}</span></div>
-        <div className="staff-fields">
-          <label>Full name<input name="full_name" defaultValue={member.full_name}/></label>
-          <label>Phone<input name="phone" defaultValue={member.phone || ""}/></label>
-          <label>Job title<input name="job_title" defaultValue={member.job_title || ""}/></label>
-          <label>Department<input name="department" defaultValue={member.department || ""}/></label>
-          <label>Hourly rate (₹ / hour)<input name="hourly_rate" type="number" min="0" step="0.01" defaultValue={member.hourly_rate ?? 0} disabled={!canManage}/></label>
-          <label>Access role<select name="role" defaultValue={member.role} disabled={!canManage || member.id===userId}>{assignableRoles.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="staff-active-toggle"><input name="is_active" type="checkbox" defaultChecked={member.is_active} disabled={!canManage || member.id===userId}/> Active account</label>
-        </div>
-        {canManage && <div className="staff-card-actions">
-          <button className="primary-action staff-save" type="submit" disabled={saving===member.id}>{saving===member.id ? <Loader2 className="spin" size={15}/> : <Save size={15}/>} Save changes</button>
-          {member.id!==userId && member.role!=="ceo" && <button type="button" className="secondary-action staff-reset-password" onClick={()=>void resetStaffPassword(member)} disabled={resetting===member.id}>{resetting===member.id?<Loader2 className="spin" size={15}/>:<KeyRound size={15}/>} Reset login password</button>}
-        </div>}
-      </form>)}</div>}
-    <p className="staff-footnote">New staff accounts receive a one-time temporary password. Existing staff passwords can be reset here; staff must choose a private password at first login.</p>
-  </section>;
+type Member={id:string;full_name:string;email:string|null;phone:string|null;job_title:string|null;department:string|null;role:string;custom_role_id:string|null;is_active:boolean;hourly_rate:number};
+type CustomRole={id:string;name:string;description:string|null;base_role:string;permissions:Record<string,Record<string,boolean>>;is_active:boolean};
+const baseRoles=[["ceo","CEO"],["operations_manager","Operations Manager"],["team_lead","Team Leader"],["office_admin","Office Admin"],["marketer","Digital Marketer"],["designer","Graphic Designer"],["accounts","Accounts"],["staff","Staff"]] as const;
+const modules=["Overview","Tasks & Projects","Clients & CRM","Content Calendar","Meta Ad Reports","Lead CRM","Attendance","Daily Reports","Leave Management","Team & Roles","Accounts","Finance & Payroll","Academy Management","HR Reports","Reports & Documents","AI Engine","Announcements"];
+const actions=["view","create","edit","delete","approve"] as const;
+const title=(s:string)=>s.replaceAll("&","and");
+export default function StaffPanel({role,userId}:{role:string;userId:string}){
+ const supabase=useMemo(()=>createClient(),[]),db=supabase as any;
+ const [members,setMembers]=useState<Member[]>([]),[customRoles,setCustomRoles]=useState<CustomRole[]>([]);
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState<string|null>(null),[inviting,setInviting]=useState(false),[showInvite,setShowInvite]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [credential,setCredential]=useState<{userId:string;email:string;password:string}|null>(null),[resetting,setResetting]=useState<string|null>(null),[search,setSearch]=useState(""),[expanded,setExpanded]=useState<string|null>(null);
+ const [showRoleEditor,setShowRoleEditor]=useState(false),[editingRole,setEditingRole]=useState<CustomRole|null>(null),[roleName,setRoleName]=useState(""),[roleDescription,setRoleDescription]=useState(""),[baseRole,setBaseRole]=useState("staff"),[permissions,setPermissions]=useState<Record<string,Record<string,boolean>>>({});
+ const canManage=role==="ceo"||role==="operations_manager";
+ const assignableRoles=baseRoles.filter(([v])=>v!=="ceo"&&(role==="ceo"||v!=="operations_manager"));
+ const load=useCallback(async()=>{setLoading(true);setError("");const [p,r]=await Promise.all([db.from("profiles").select("id,full_name,email,phone,job_title,department,role,custom_role_id,is_active,hourly_rate").order("full_name"),db.from("custom_access_roles").select("*").eq("is_active",true).order("name")]);if(p.error)setError(p.error.message);else setMembers((p.data??[]) as Member[]);if(r.error)setError(r.error.message);else setCustomRoles((r.data??[]) as CustomRole[]);setLoading(false)},[db]);
+ useEffect(()=>{void load()},[load]);
+ async function inviteStaff(e:FormEvent<HTMLFormElement>){e.preventDefault();setInviting(true);setError("");setNotice("");const f=new FormData(e.currentTarget);const payload={full_name:String(f.get("new_full_name")||"").trim(),email:String(f.get("new_email")||"").trim().toLowerCase(),phone:String(f.get("new_phone")||"").trim(),job_title:String(f.get("new_job_title")||"").trim(),department:String(f.get("new_department")||"").trim(),role:String(f.get("new_role")||"staff")};const {data,error}=await supabase.functions.invoke("ceo-create-staff",{body:payload});if(error||data?.error)setError(data?.error||error?.message||"Could not create staff account.");else{setCredential({userId:data.user.id,email:payload.email,password:data.temporary_password});setNotice("Staff login created. Share the temporary password securely.");setShowInvite(false);await load()}setInviting(false)}
+ async function resetStaffPassword(m:Member){setResetting(m.id);setError("");setNotice("");setCredential(null);const {data,error}=await supabase.functions.invoke("staff-password-management",{body:{action:"reset",user_id:m.id}});if(error||data?.error)setError(data?.error||error?.message||"Could not reset staff password.");else{setCredential({userId:m.id,email:data.email,password:data.temporary_password});setNotice("Temporary password generated. Share privately with "+m.full_name+".")}setResetting(null)}
+ async function saveMember(e:FormEvent<HTMLFormElement>,m:Member){e.preventDefault();setSaving(m.id);setError("");setNotice("");const f=new FormData(e.currentTarget);const customId=String(f.get("custom_role_id")||"")||null;const selected=customRoles.find(x=>x.id===customId);const payload={full_name:String(f.get("full_name")||"").trim(),phone:String(f.get("phone")||"").trim()||null,job_title:String(f.get("job_title")||"").trim()||null,department:String(f.get("department")||"").trim()||null,role:(selected?.base_role||String(f.get("role")||m.role)) as Database["public"]["Enums"]["sdma_role"],custom_role_id:customId,is_active:f.get("is_active")==="on",hourly_rate:Math.max(0,Number(f.get("hourly_rate")||0))};const {error}=await db.from("profiles").update(payload).eq("id",m.id);if(error)setError(error.message);else{setNotice("Staff profile updated.");await load()}setSaving(null)}
+ function openRoleEditor(r?:CustomRole){setEditingRole(r||null);setRoleName(r?.name||"");setRoleDescription(r?.description||"");setBaseRole(r?.base_role||"staff");setPermissions(r?.permissions||{});setShowRoleEditor(true)}
+ async function saveRole(e:FormEvent){e.preventDefault();setSaving("role");setError("");setNotice("");const payload={name:roleName.trim(),description:roleDescription.trim()||null,base_role:baseRole,permissions,is_active:true,updated_at:new Date().toISOString()};const q=editingRole?db.from("custom_access_roles").update(payload).eq("id",editingRole.id):db.from("custom_access_roles").insert({...payload,created_by:userId});const {error}=await q;if(error)setError(error.message);else{setNotice(editingRole?"Custom role updated.":"Custom role created.");setShowRoleEditor(false);await load()}setSaving(null)}
+ async function deactivateRole(r:CustomRole){if(!window.confirm("Deactivate "+r.name+"? Staff assigned to it will return to their base role access."))return;const {error}=await db.from("custom_access_roles").update({is_active:false,updated_at:new Date().toISOString()}).eq("id",r.id);if(error)setError(error.message);else{setNotice("Role deactivated.");await load()}}
+ const filtered=members.filter(m=>[m.full_name,m.email,m.job_title,m.department,m.role,customRoles.find(r=>r.id===m.custom_role_id)?.name].some(v=>(v||"").toLowerCase().includes(search.toLowerCase())));
+ const activeCount=members.filter(m=>m.is_active).length;
+ return <section className="staff-workspace">
+ <div className="tasks-toolbar"><div><h2>Team & Roles</h2><p>Staff directory and custom access permissions.</p></div><div className="staff-toolbar-actions"><button className="secondary-action" onClick={()=>void load()}><RefreshCw size={15}/> Refresh</button>{canManage&&<><button className="secondary-action" onClick={()=>openRoleEditor()}><Settings2 size={15}/> Create role</button><button className="primary-action" onClick={()=>{setShowInvite(v=>!v);setError("");setNotice("")}}><UserPlus size={15}/> Add Staff</button></>}</div></div>
+ <div className="staff-summary"><div><Users size={18}/><span>Total team</span><b>{members.length}</b></div><div><UserRound size={18}/><span>Active staff</span><b>{activeCount}</b></div><div><ShieldCheck size={18}/><span>Inactive</span><b>{members.length-activeCount}</b></div></div>
+ {canManage&&<section className="staff-invite-panel"><div className="staff-invite-heading"><div><h3>Custom access roles</h3><p>Create reusable role templates and assign them to staff profiles.</p></div><button className="primary-action" onClick={()=>openRoleEditor()}><Plus size={15}/> New role</button></div>{customRoles.length===0?<p className="content-footnote">No custom roles yet.</p>:<div className="custom-role-grid">{customRoles.map(r=><article className="custom-role-card" key={r.id}><div><b>{r.name}</b><span>{r.description||"No description"}</span><small>Base access: {baseRoles.find(x=>x[0]===r.base_role)?.[1]||r.base_role}</small></div><div className="staff-card-actions"><button className="secondary-action" onClick={()=>openRoleEditor(r)}>Edit</button><button className="secondary-action" onClick={()=>void deactivateRole(r)}>Deactivate</button></div></article>)}</div>}</section>}
+ {showRoleEditor&&<form className="staff-invite-panel" onSubmit={e=>void saveRole(e)}><div className="staff-invite-heading"><div><h3>{editingRole?"Edit custom role":"Create custom role"}</h3><p>Choose a base access level, then restrict the modules and actions available to this role.</p></div><button type="button" className="staff-close" onClick={()=>setShowRoleEditor(false)}><X size={18}/></button></div><div className="staff-invite-grid"><label>Role name *<input value={roleName} onChange={e=>setRoleName(e.target.value)} required placeholder="e.g. Social Media Executive"/></label><label>Description<input value={roleDescription} onChange={e=>setRoleDescription(e.target.value)} placeholder="Role purpose"/></label><label>Base access level<select value={baseRole} onChange={e=>setBaseRole(e.target.value)}>{assignableRoles.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><div className="custom-permissions"><div className="custom-permission-head"><b>Module permissions</b><span>Enable only the actions this role needs.</span></div><div className="custom-permission-table"><div className="custom-permission-row header"><b>Module</b>{actions.map(a=><b key={a}>{a}</b>)}</div>{modules.map(mod=><div className="custom-permission-row" key={mod}><span>{mod}</span>{actions.map(a=><label key={a}><input type="checkbox" checked={Boolean(permissions[mod]?.[a])} onChange={e=>setPermissions(old=>({...old,[mod]:{...(old[mod]||{}),[a]:e.target.checked}}))}/></label>)}</div>)}</div></div><div className="staff-invite-actions"><button className="primary-action" disabled={saving==="role"||!roleName.trim()}>{saving==="role"?<Loader2 className="spin" size={15}/>:<Save size={15}/>} Save role</button></div></form>}
+ {showInvite&&canManage&&<form className="staff-invite-panel" onSubmit={e=>void inviteStaff(e)}><div className="staff-invite-heading"><div><h3>Invite a new team member</h3><p>A secure temporary password will be generated.</p></div><button type="button" className="staff-close" onClick={()=>setShowInvite(false)}><X size={18}/></button></div><div className="staff-invite-grid"><label>Full name *<input name="new_full_name" required/></label><label>Work email *<input name="new_email" type="email" required/></label><label>Phone<input name="new_phone"/></label><label>Job title<input name="new_job_title"/></label><label>Department<input name="new_department"/></label><label>Access role<select name="new_role" defaultValue="staff">{assignableRoles.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><div className="staff-invite-actions"><button className="primary-action" type="submit" disabled={inviting}>{inviting?<Loader2 className="spin" size={15}/>:<UserPlus size={15}/>} Create staff login</button></div></form>}
+ {error&&<p className="task-alert error">{error}</p>}{notice&&<p className="task-alert success">{notice}</p>}
+ {credential&&<div className="staff-credential-panel"><b>Temporary login password</b><p>{credential.email} · Share privately.</p><div className="staff-credential-value"><code>{credential.password}</code><button type="button" className="secondary-action" onClick={()=>void navigator.clipboard.writeText(credential.password)}><Copy size={14}/> Copy</button></div><button type="button" className="staff-close" onClick={()=>setCredential(null)}><X size={16}/></button></div>}
+ {!canManage&&<p className="task-alert">You have read-only access to the team directory.</p>}
+ <input className="staff-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search staff by name, role or department…"/>
+ {loading?<div className="task-empty"><Loader2 className="spin"/> Loading team…</div>:filtered.length===0?<div className="task-empty">No team members found.</div>:<div className="staff-list compact">{filtered.map(m=>{const custom=customRoles.find(r=>r.id===m.custom_role_id);const isOpen=expanded===m.id;return <article key={m.id} className="staff-card compact-staff-card"><button type="button" className="staff-directory-row" onClick={()=>setExpanded(isOpen?null:m.id)}><div className="staff-avatar">{(m.full_name||m.email||"S").slice(0,1).toUpperCase()}</div><div className="staff-identity"><b>{m.full_name||"Name not set"} {m.id===userId&&<small>(You)</small>}</b><span>{m.job_title||"Staff"} · {custom?.name||baseRoles.find(x=>x[0]===m.role)?.[1]||m.role}</span></div><span className={m.is_active?"staff-status active":"staff-status"}>{m.is_active?"Active":"Inactive"}</span>{isOpen?<ChevronUp size={17}/>:<ChevronDown size={17}/>}</button>{isOpen&&<form className="staff-fields expanded-staff-fields" onSubmit={e=>void saveMember(e,m)}><label>Full name<input name="full_name" defaultValue={m.full_name} disabled={!canManage}/></label><label>Email<input value={m.email||""} disabled/></label><label>Phone<input name="phone" defaultValue={m.phone||""} disabled={!canManage}/></label><label>Job title<input name="job_title" defaultValue={m.job_title||""} disabled={!canManage}/></label><label>Department<input name="department" defaultValue={m.department||""} disabled={!canManage}/></label><label>Hourly rate (₹ / hour)<input name="hourly_rate" type="number" min="0" step="0.01" defaultValue={m.hourly_rate??0} disabled={!canManage}/></label><label>Base access role<select name="role" defaultValue={m.role} disabled={!canManage||m.id===userId}>{assignableRoles.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Custom access role<select name="custom_role_id" defaultValue={m.custom_role_id||""} disabled={!canManage||m.id===userId}><option value="">Use base role permissions</option>{customRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label><label className="staff-active-toggle"><input name="is_active" type="checkbox" defaultChecked={m.is_active} disabled={!canManage||m.id===userId}/> Active account</label>{canManage&&<div className="staff-card-actions"><button className="primary-action staff-save" disabled={saving===m.id}>{saving===m.id?<Loader2 className="spin" size={15}/>:<Save size={15}/>} Save changes</button>{m.id!==userId&&m.role!=="ceo"&&<button type="button" className="secondary-action" onClick={()=>void resetStaffPassword(m)} disabled={resetting===m.id}>{resetting===m.id?<Loader2 className="spin" size={15}/>:<KeyRound size={15}/>} Reset login password</button>}</div>}</form>}</article>})}</div>}
+ <p className="staff-footnote">Custom roles use a base access level for existing database security, with additional module/action permissions stored for dashboard access controls. CEO access remains protected.</p>
+ </section>
 }
