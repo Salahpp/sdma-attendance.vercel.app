@@ -113,9 +113,11 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
     const channel = supabase.channel("task-assignment-notifications-" + userId)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: "user_id=eq." + userId }, (payload) => {
         const row = payload.new as { notification_type?: string; created_at?: string };
-        if (row.notification_type === "task_assignment" && row.created_at && row.created_at > newest) {
+        if (row.created_at && row.created_at > newest) {
           newest = row.created_at;
-          void playSound();
+          if (row.notification_type === "announcement" && "speechSynthesis" in window) {
+            try { const speech = new SpeechSynthesisUtterance("ഒരു അറിയിപ്പ് ഉണ്ട്. Check your notification."); speech.lang = "ml-IN"; speech.rate = 0.92; window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech); } catch {}
+          } else if (row.notification_type === "task_assignment") { void playSound(); }
         }
       }).subscribe((status) => { if (status === "CHANNEL_ERROR") console.warn("Notification realtime subscription error"); });
     const interval = window.setInterval(() => { void check(); }, 15000);
