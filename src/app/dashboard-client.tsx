@@ -102,11 +102,15 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
       if (busy) return;
       busy = true;
       try {
-        const { data, error } = await supabase.from("notifications").select("id,created_at,title").eq("user_id", userId).eq("notification_type", "task_assignment").gt("created_at", newest).order("created_at", { ascending: true });
-        if (error) console.warn("Task assignment notification query failed:", error);
+        const { data, error } = await supabase.from("notifications").select("id,created_at,title,notification_type").eq("user_id", userId).gt("created_at", newest).order("created_at", { ascending: true });
+        if (error) console.warn("Notification polling failed:", error);
         if (data?.length) {
-          newest = data[data.length - 1].created_at;
-          await playSound();
+          for (const row of data) {
+            if (row.created_at > newest) newest = row.created_at;
+            if (row.notification_type === "announcement" && "speechSynthesis" in window) {
+              try { const speech = new SpeechSynthesisUtterance("ഒരു അറിയിപ്പ് ഉണ്ട്. Check your notification."); speech.lang = "ml-IN"; speech.rate = 0.92; window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech); } catch {}
+            } else if (row.notification_type === "task_assignment") { await playSound(); }
+          }
         }
       } finally { busy = false; }
     };
