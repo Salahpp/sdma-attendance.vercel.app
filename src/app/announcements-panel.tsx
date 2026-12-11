@@ -35,19 +35,12 @@ export default function AnnouncementsPanel({role,userId,defaultTab="announcement
  useEffect(()=>{let mounted=true;(async()=>{if(mounted){await supabase.rpc("deliver_due_office_reminders");await load()}})();return()=>{mounted=false}},[supabase,load]);
  async function createAnnouncement(ev:FormEvent){
   ev.preventDefault();setSaving(true);setError("");setSuccess("");
-  const {data,error:e}=await supabase.from("announcements").insert({title,body,priority,is_active:true,created_by:userId,target_roles:targetRoles.length?targetRoles:null}).select("*").single();
-  if(e){setError(e.message);setSaving(false);return}
-  const audience=targetRoles.length?targetRoles:null;
-  let query=supabase.from("profiles").select("id").eq("is_active",true);
-  if(audience){query=query.in("role",audience as never)}
-  const {data:users,error:pe}=await query;
-  if(pe)setError("Announcement published, but notifications could not be sent: "+pe.message);
-  else if(users?.length){
-   const rows=users.map(u=>({user_id:u.id,title:"New announcement: "+title,body,notification_type:"announcement",action_url:null}));
-   const {error:ne}=await supabase.from("notifications").insert(rows);
-   if(ne)setError("Announcement published, but notifications could not be sent: "+ne.message);
-  }
-  if(!e){setSuccess("Announcement published to "+(targetRoles.length?targetRoles.join(", "):"all active staff")+".");setTitle("");setBody("");setPriority("normal");setTargetRoles([]);setShowForm(false);await load()}
+  try{
+   const response=await fetch("/api/announcements/publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,body,priority,targetRoles})});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||"Announcement publish failed.");
+   setSuccess(`Announcement published. Push sent to ${result.pushSent||0} registered device(s).${result.warning?" "+result.warning:""}`);
+   setTitle("");setBody("");setPriority("normal");setTargetRoles([]);setShowForm(false);await load();
+  }catch(e){setError(e instanceof Error?e.message:"Announcement publish failed.");}
   setSaving(false);
  }
  async function createReminder(ev:FormEvent){
