@@ -1,0 +1,70 @@
+name: SDMA Office OS Database Backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily at 02:00 Asia/Kolkata (20:30 UTC)
+    - cron: "30 20 * * *"
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: sdma-office-os-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install PostgreSQL client and GPG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client gnupg
+
+      - name: Create encrypted PostgreSQL backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL" || (echo "Missing SUPABASE_DB_URL secret" && exit 1)
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE" || (echo "Missing BACKUP_ENCRYPTION_PASSPHRASE secret" && exit 1)
+          pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-acl --file=sdma-office-os.dump
+          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase "$BACKUP_ENCRYPTION_PASSPHRASE" \
+            --output sdma-office-os.dump.gpg sdma-office-os.dump
+          sha256sum sdma-office-os.dump.gpg | tee sdma-office-os.dump.gpg.sha256
+          stat -c "Backup size: %s bytes" sdma-office-os.dump.gpg
+          rm -f sdma-office-os.dump
+
+      - name: Store encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdma-office-os-db-backup-${{ github.run_id }}
+          path: |
+            sdma-office-os.dump.gpg
+            sdma-office-os.dump.gpg.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Record backup in SDMA Accounts
+        if: success()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || (echo "Missing SUPABASE_URL secret" && exit 1)
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || (echo "Missing SUPABASE_SERVICE_ROLE_KEY secret" && exit 1)
+          SIZE=$(stat -c %s sdma-office-os.dump.gpg)
+          CHECKSUM=$(cut -d ' ' -f1 sdma-office-os.dump.gpg.sha256)
+          curl --fail --silent --show-error "$SUPABASE_URL/rest/v1/accounting_backup_runs" \
+            -X POST \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=minimal" \
+            -d "{\"backup_type\":\"external\",\"status\":\"completed\",\"storage_path\":\"github-actions-artifact:${{ github.run_id }}\",\"checksum\":\"$CHECKSUM\",\"file_size_bytes\":$SIZE,\"notes\":\"Encrypted PostgreSQL dump. Artifact retention: 90 days.\"}"
