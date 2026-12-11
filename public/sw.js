@@ -1,28 +1,7 @@
-const CACHE = "sdma-office-os-v2";
+const CACHE = "sdma-office-os-v3";
 const OFFLINE_ASSETS = ["/offline.html", "/manifest.webmanifest", "/icon.svg"];
-
-self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(OFFLINE_ASSETS)));
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith("sdma-office-os-") && key !== CACHE).map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
-});
-
-self.addEventListener("fetch", event => {
-  const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  if (request.mode !== "navigate") return;
-  event.respondWith((async () => {
-    try { return await fetch(request); }
-    catch {
-      const cache = await caches.open(CACHE);
-      return (await cache.match("/offline.html")) || new Response("Offline", {status:503,headers:{"Content-Type":"text/plain"}});
-    }
-  })());
-});
+self.addEventListener("install", event => {event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(OFFLINE_ASSETS)));self.skipWaiting();});
+self.addEventListener("activate", event => {event.waitUntil((async () => {const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith("sdma-office-os-")&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})());});
+self.addEventListener("fetch", event => {const request=event.request;if(request.method!=="GET"||new URL(request.url).origin!==self.location.origin||request.mode!=="navigate")return;event.respondWith((async()=>{try{return await fetch(request)}catch{const cache=await caches.open(CACHE);return(await cache.match("/offline.html"))||new Response("Offline",{status:503,headers:{"Content-Type":"text/plain"}})}})());});
+self.addEventListener("push",event=>{let data={title:"ഒരു അറിയിപ്പ് ഉണ്ട്",body:"Check your notification",url:"/dashboard?section=announcements"};try{if(event.data)data={...data,...event.data.json()}}catch{}event.waitUntil(self.registration.showNotification(data.title,{body:data.body,icon:"/icon.svg",badge:"/icon.svg",tag:data.tag||"sdma-announcement",renotify:true,data:{url:data.url||"/dashboard?section=announcements"},vibrate:[180,80,180]}));});
+self.addEventListener("notificationclick",event=>{event.notification.close();const target=new URL(event.notification.data?.url||"/dashboard?section=announcements",self.location.origin).href;event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});for(const client of windows){if("focus"in client){await client.navigate(target);return client.focus()}}if(self.clients.openWindow)return self.clients.openWindow(target)})())});
