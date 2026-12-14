@@ -72,6 +72,7 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
   }, [userId]);
   const hasModuleAccess = (label: string) => visibleModules(role as SdmaRole).includes(label) && (customPermissions?.[label]?.view !== false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const announcementAudioRef = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     const supabase = createClient();
     let newest = new Date().toISOString();
@@ -82,6 +83,12 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
       if (!enabled || !audio) return;
       try { audio.muted = false; audio.currentTime = 0; await audio.play(); }
       catch (error) { console.warn("Task assignment sound playback failed:", error); }
+    };
+    const playAnnouncementVoice = async () => {
+      const audio = announcementAudioRef.current;
+      if (!enabled || !audio) return;
+      try { audio.pause(); audio.currentTime = 0; await audio.play(); }
+      catch (error) { console.warn("Announcement voice playback failed:", error); }
     };
     const unlock = async () => {
       if (enabled) return;
@@ -107,9 +114,8 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
         if (data?.length) {
           for (const row of data) {
             if (row.created_at > newest) newest = row.created_at;
-            if (row.notification_type === "announcement" && "speechSynthesis" in window) {
-              try { const speech = new SpeechSynthesisUtterance("ഒരു അറിയിപ്പ് ഉണ്ട്. Check your notification."); speech.lang = "ml-IN"; speech.rate = 0.92; window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech); } catch {}
-            } else if (row.notification_type === "task_assignment") { await playSound(); }
+            if (row.notification_type === "announcement") { await playAnnouncementVoice(); }
+            else if (row.notification_type === "task_assignment") { await playSound(); }
           }
         }
       } finally { busy = false; }
@@ -119,9 +125,8 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
         const row = payload.new as { notification_type?: string; created_at?: string };
         if (row.created_at && row.created_at > newest) {
           newest = row.created_at;
-          if (row.notification_type === "announcement" && "speechSynthesis" in window) {
-            try { const speech = new SpeechSynthesisUtterance("ഒരു അറിയിപ്പ് ഉണ്ട്. Check your notification."); speech.lang = "ml-IN"; speech.rate = 0.92; window.speechSynthesis.cancel(); window.speechSynthesis.speak(speech); } catch {}
-          } else if (row.notification_type === "task_assignment") { void playSound(); }
+          if (row.notification_type === "announcement") { void playAnnouncementVoice(); }
+          else if (row.notification_type === "task_assignment") { void playSound(); }
         }
       }).subscribe((status) => { if (status === "CHANNEL_ERROR") console.warn("Notification realtime subscription error"); });
     const interval = window.setInterval(() => { void check(); }, 15000);
@@ -139,6 +144,7 @@ export default function Dashboard({ fullName, role, userId }: { fullName: string
 
   return <main className="shell">
     <audio ref={audioRef} src="/task-assignment-tune.mpeg" preload="auto" />
+    <audio ref={announcementAudioRef} src="/announcement-voice.mp3" preload="auto" />
     <aside className={open ? "sidebar open" : "sidebar"}>
       <div className="brand"><svg viewBox="0 0 1200 430" role="img" aria-label="Shah Digital Marketing Agency" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="430" rx="8" fill="#050505"/><g fontFamily="Arial, Helvetica, sans-serif" fontWeight="900"><text x="35" y="220" fontSize="250" letterSpacing="-15" fill="#fff">SHAH</text><circle cx="1120" cy="105" r="42" fill="#e31e24"/><text x="40" y="300" fontSize="66" letterSpacing="21" fill="#fff">DIGITAL MARKETING</text><path d="M40 365H145 M1055 365H1160" stroke="#e31e24" strokeWidth="8"/><text x="175" y="390" fontSize="60" letterSpacing="3" fill="#e31e24">AGENCY &amp; ACADEMY</text></g></svg><button className="close-menu" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
       <div className="workspace"><span className="workspace-icon">SD</span><div><b>Shah Digital</b><small>Agency workspace</small></div><ChevronDown size={15}/></div>
